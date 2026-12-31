@@ -62,7 +62,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/v
-          key: v-172b051-${{ runner.os }}-${{ runner.arch }}
+          key: v-172b051-vc-d49f0ca-${{ runner.os }}-${{ runner.arch }}
 
       - name: Build pinned V compiler (172b051) on Linux
         if: runner.os == 'Linux' && steps.v-cache.outputs.cache-hit != 'true'
@@ -70,7 +70,9 @@ jobs:
           git clone https://github.com/vlang/v "${{ runner.temp }}/v"
           cd "${{ runner.temp }}/v"
           git checkout 172b0512ed7728d31df573c582aae08e092c1994
-          make
+          git clone https://github.com/vlang/vc vc
+          git -C vc checkout d49f0ca903a494d4251e23d8fc8912b7a7e22bf7
+          make local=1
 
       - name: Build pinned V compiler (172b051) on Windows
         if: runner.os == 'Windows' && steps.v-cache.outputs.cache-hit != 'true'
@@ -79,7 +81,10 @@ jobs:
           git clone https://github.com/vlang/v "${{ runner.temp }}\v"
           cd /d "${{ runner.temp }}\v"
           git checkout 172b0512ed7728d31df573c582aae08e092c1994
-          call makev.bat -msvc
+          git clone https://github.com/vlang/vc vc
+          git -C vc checkout d49f0ca903a494d4251e23d8fc8912b7a7e22bf7
+          git clone --depth 1 -b thirdparty-windows-amd64 https://github.com/vlang/tccbin thirdparty\tcc
+          call makev.bat --local -msvc
 
       - name: Add V to PATH and verify toolchain
         shell: pwsh
