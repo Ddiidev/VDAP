@@ -78,6 +78,10 @@ fn open_gdb() !Gdb {
 	g.mi('-gdb-set mi-async on')!
 	g.mi('-gdb-set pagination off')!
 	g.mi('-gdb-set confirm off')!
+	$if !windows {
+		g.cli('handle SIGPWR nostop noprint pass')!
+		g.cli('handle SIGXCPU nostop noprint pass')!
+	}
 	return g
 }
 

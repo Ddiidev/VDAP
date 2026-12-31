@@ -178,7 +178,7 @@ fn (mut s Session) locals(frame Object) ![]json2.Any {
 		'frameId': frame.get('id')
 	})!.list('scopes')
 	scope := item(scopes, 0)!
-	equal(scope.text('name'), 'V', 'first scope')!
+	equal(scope.text('name'), 'V', 'first scope (${frame.text('name')} @ ${frame.obj('source').text('path')}:${frame.number('line')})')!
 	return s.variables(scope)
 }
 
