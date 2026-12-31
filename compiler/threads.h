@@ -74,13 +74,19 @@ static VDAP_MARK __v_thread __vdap_dispatch(__vdap_create_fn create, void *targe
 #define __v_thread_join(thread) (__vdap_wait(), __v_thread_join(thread))
 #undef VDAP_MARK
 #else
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <pthread.h>
-#include <unistd.h>
 #include <sys/syscall.h>
-extern long syscall(long number, ...);
+FILE *fopen(const char *, const char *);
+char *fgets(char *, int, FILE *);
+int fclose(FILE *);
+long syscall(long number, ...);
+int pthread_mutex_init(void *, void *);
+int pthread_mutex_lock(void *);
+int pthread_mutex_unlock(void *);
+int pthread_mutex_destroy(void *);
+int pthread_cond_init(void *, void *);
+int pthread_cond_signal(void *);
+int pthread_cond_wait(void *, void *);
+int pthread_cond_destroy(void *);
 typedef struct {
     __v_thread_start_fn start;
     void *arg;
@@ -98,9 +104,16 @@ static int __vdap_debugger_present(void) {
     if (!f) return 0;
     char line[256];
     int traced = 0;
-    while (fgets(line, sizeof(line), f)) {
-        if (strncmp(line, "TracerPid:", 10) == 0) {
-            traced = atoi(line + 10) != 0;
+    const char *key = "TracerPid:";
+    while (fgets(line, (int)sizeof(line), f)) {
+        int i = 0;
+        while (key[i] && line[i] == key[i]) i++;
+        if (!key[i]) {
+            const char *p = line + i;
+            while (*p == ' ' || *p == '\t') p++;
+            int pid = 0;
+            while (*p >= '0' && *p <= '9') pid = pid * 10 + (*p++ - '0');
+            traced = pid != 0;
             break;
         }
     }

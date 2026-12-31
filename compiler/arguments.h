@@ -28,10 +28,11 @@
 }
 #else
 {
-    extern int unsetenv(const char *);
+    extern int unsetenv(char *);
     const char *mode = getenv("VDAP_ESCAPED_ARGS");
     if (mode && mode[0] == '1' && mode[1] == 0) {
-        unsetenv("VDAP_ESCAPED_ARGS");
+        char key[] = "VDAP_ESCAPED_ARGS";
+        unsetenv(key);
         for (int i = 1; i < argc; i++) {
             char *src = argv[i], *dst = argv[i];
             while (*src) {
