@@ -26,11 +26,21 @@ fn (o Obj) strings(key string) ![]string {
 // Windows runtime could reinterpret. See compiler/arguments.h.
 fn encode_argument(arg string) string {
 	mut result := strings.new_builder(arg.len)
-	for unit in utf16.encode(arg) {
-		if unit < 32 || unit > 126 || argument_metacharacters.contains_u8(u8(unit)) {
-			result.write_string('~${unit:04x}')
-		} else {
-			result.write_u8(u8(unit))
+	$if windows {
+		for unit in utf16.encode(arg) {
+			if unit < 32 || unit > 126 || argument_metacharacters.contains_u8(u8(unit)) {
+				result.write_string('~${unit:04x}')
+			} else {
+				result.write_u8(u8(unit))
+			}
+		}
+	} $else {
+		for b in arg.bytes() {
+			if b < 32 || b > 126 || argument_metacharacters.contains_u8(b) {
+				result.write_string('~${b:02x}')
+			} else {
+				result.write_u8(b)
+			}
 		}
 	}
 	return result.str()
@@ -51,7 +61,7 @@ fn (mut g Gdb) set_arguments(args []string) ! {
 // The interactive frontend also passes its arguments through GDB. Only
 // send escaped units to images built with the matching startup decoder.
 pub fn terminal_options(program string, args []string) ![]string {
-	mut options := ['-nx', '-q', '-ex', 'tbreak wmain']
+	mut options := ['-nx', '-q', '-ex', 'tbreak ' + vbuild.entry_fn]
 	line, escaped := command_line(args)
 	if escaped {
 		message := 'Rebuild the target with VDAP before passing special characters to GDB'

@@ -2,6 +2,20 @@ module vbuild
 
 import os
 
+pub const exe_ext = $if windows { '.exe' } $else { '' }
+pub const entry_fn = $if windows { 'wmain' } $else { 'main' }
+
+pub fn is_binary_target(target string) bool {
+	if os.is_dir(target) {
+		return false
+	}
+	$if windows {
+		return target.to_lower().ends_with('.exe')
+	} $else {
+		return !target.to_lower().ends_with('.v') && !target.ends_with('/') && !target.ends_with('\\')
+	}
+}
+
 pub struct Options {
 pub:
 	cc        string = 'gcc'
@@ -43,8 +57,15 @@ pub fn options(args []string) !(Options, []string) {
 				defines << value
 			}
 			'-o' {
-				if !value.to_lower().ends_with('.exe') || value.contains('%~dp0') || value.contains('\t') {
-					return error('Use an .exe path relative to the project, e.g. out/app-debug.exe')
+				$if windows {
+					if !value.to_lower().ends_with('.exe') || value.contains('%~dp0') || value.contains('\t') {
+						return error('Use an .exe path relative to the project, e.g. out/app-debug.exe')
+					}
+				} $else {
+					if value.to_lower().ends_with('.v') || value.ends_with('/') || value.ends_with('\\')
+						|| value.contains('%~dp0') || value.contains('\t') {
+						return error('Use a binary path relative to the project, e.g. out/app-debug')
+					}
 				}
 				output = value
 			}
@@ -60,7 +81,7 @@ pub fn options(args []string) !(Options, []string) {
 
 pub fn (o Options) destination(target string) string {
 	if o.sqlite {
-		return os.join_path(os.dir(os.dir(os.executable())), '.build', os.file_name(target) + '.exe')
+		return os.join_path(os.dir(os.dir(os.executable())), '.build', os.file_name(target) + exe_ext)
 	}
 	if o.output == '' { return output_path(target) }
 	if os.is_abs_path(o.output) { return os.norm_path(o.output) }

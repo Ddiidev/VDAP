@@ -3,11 +3,13 @@ module vcheck
 import json2
 import os
 import time
+import vbuild
 
 // Expected source locations below come from fixtures/launch, independently of
 // the compiler's map. Rebuild from source and then debug the same image again.
 fn check_matrix(root string) ! {
-	for cc in ['tcc', 'gcc', 'msvc'] {
+	backends := $if windows { ['tcc', 'gcc', 'msvc'] } $else { ['gcc'] }
+	for cc in backends {
 		check_backend(root, cc) or { return error(cc + ': ' + err.msg()) }
 	}
 }
@@ -20,17 +22,19 @@ fn check_backend(root string, cc string) ! {
 		os.cp(os.join_path(root, 'fixtures', 'launch', path), os.join_path(dir, path))!
 	}
 	linker := match cc {
-		'gcc' { '-Wl,--no-insert-timestamp' }
+		'gcc' {
+			$if windows { '-Wl,--no-insert-timestamp' } $else { '-Wl,--as-needed' }
+		}
 		'msvc' { '-Wl,/INCREMENTAL:NO' }
 		else { '-luser32' }
 	}
-	project := '.build/debug project.exe'
+	project := '.build/debug project' + vbuild.exe_ext
 	flags := ['-cc', cc, '-d', 'extra', '-d', 'double', '-ldflags', linker, '-o', project]
 	check_step_route(dir, flags, cc)!
 	check_missing_input(dir, project)!
 	// A standalone file must include imported modules but not its siblings.
 	os.write_file(os.join_path(dir, 'unrelated.v'), 'module main\nfn main() {}\n')!
-	image := '.build/debug file.exe'
+	image := '.build/debug file' + vbuild.exe_ext
 	check_file_route(dir, ['-cc', cc, '-d', 'extra', '-o', image])!
 	check_rebuilt_module(dir, image)!
 	os.cp(os.join_path(root, 'fixtures', 'launch', 'script', 'demo.v'), os.join_path(dir, 'demo.v'))!
@@ -90,7 +94,7 @@ fn check_step_route(dir string, flags []string, cc string) ! {
 	s.call('configurationDone', {})!
 	mut tid := 0
 	for line in [7, 11, 12, 13, 15, 18, 20] {
-		stop := s.at(dir, 'main.v', 'wmain', line, if line == 7 { 'entry' } else { 'step' })!
+		stop := s.at(dir, 'main.v', vbuild.entry_fn, line, if line == 7 { 'entry' } else { 'step' })!
 		if line == 7 { tid = stop.thread }
 		equal(stop.thread, tid, 'main thread')!
 		s.check_value(stop, 'value', if line <= 11 { uninitialized } else { '3330' })!
@@ -123,7 +127,7 @@ fn check_step_route(dir string, flags []string, cc string) ! {
 	route := if cc == 'gcc' { [21, 22, 23, 22, 23, 22, 23, 22, 25, 26] } else { [21, 22, 23, 23, 23, 25, 26] }
 	mut passes := 0
 	for line in route {
-		stop := s.at(dir, 'main.v', 'wmain', line, 'step')!
+		stop := s.at(dir, 'main.v', vbuild.entry_fn, line, 'step')!
 		s.check_value(stop, 'total', '3340')!
 		s.check_value(stop, 'sum', if line == 21 { uninitialized } else { ['0', '3340', '6681', '10023'][passes] })!
 		if line == 23 {
@@ -144,7 +148,7 @@ fn check_missing_input(dir string, image string) ! {
 	s.launch_fixture(dir, image, [], [], true)!
 	s.call('configurationDone', {})!
 	for line in [7, 8, 9] {
-		stop := s.at(dir, 'main.v', 'wmain', line, if line == 7 { 'entry' } else { 'step' })!
+		stop := s.at(dir, 'main.v', vbuild.entry_fn, line, if line == 7 { 'entry' } else { 'step' })!
 		s.check_value(stop, 'value', uninitialized)!
 		s.move('next', stop.thread)!
 	}
@@ -176,7 +180,7 @@ fn check_file_route(dir string, flags []string) ! {
 	}
 	s.breakpoints(os.join_path(dir, 'calc', 'adjust.v'), [5])!
 	s.call('configurationDone', {})!
-	first := s.at(dir, 'main.v', 'wmain', 15, 'breakpoint')!
+	first := s.at(dir, 'main.v', vbuild.entry_fn, 15, 'breakpoint')!
 	equal(first.event.list('hitBreakpointIds')[0].int(), ids[15], 'active define breakpoint')!
 	s.check_value(first, 'value', '-5')!
 	s.move('continue', first.thread)!
@@ -184,14 +188,14 @@ fn check_file_route(dir string, flags []string) ! {
 	s.check_value(branch, 'value', '-5')!
 	s.check_value(branch, 'delta', '5')!
 	s.move('stepOut', branch.thread)!
-	call := s.at(dir, 'main.v', 'wmain', 20, 'step')!
+	call := s.at(dir, 'main.v', vbuild.entry_fn, 20, 'step')!
 	s.check_value(call, 'total', uninitialized)!
 	s.move('next', call.thread)!
-	assigned := s.at(dir, 'main.v', 'wmain', 21, 'step')!
+	assigned := s.at(dir, 'main.v', vbuild.entry_fn, 21, 'step')!
 	s.check_value(assigned, 'total', '5')!
 	s.move('continue', assigned.thread)!
 	for i, line in [23, 23, 23, 25] {
-		stop := s.at(dir, 'main.v', 'wmain', line, 'breakpoint')!
+		stop := s.at(dir, 'main.v', vbuild.entry_fn, line, 'breakpoint')!
 		equal(stop.event.list('hitBreakpointIds')[0].int(), ids[line], 'repeated breakpoint id')!
 		s.check_value(stop, 'sum', ['0', '5', '11', '18'][i])!
 		if line == 23 { s.check_value(stop, 'index', i.str())! }
@@ -219,16 +223,16 @@ fn check_script(dir string, cc string) ! {
 	s.launch_fixture(dir, 'demo.v', ['-cc', cc], ['abc', 'de', 'f'], true)!
 	s.breakpoints(os.join_path(dir, 'demo.v'), [6, 8])!
 	s.call('configurationDone', {})!
-	first := s.at(dir, 'demo.v', 'wmain', 3, 'entry')!
+	first := s.at(dir, 'demo.v', vbuild.entry_fn, 3, 'entry')!
 	s.move('continue', first.thread)!
 	for i, word in ['abc', 'de', 'f'] {
-		stop := s.at(dir, 'demo.v', 'wmain', 6, 'breakpoint')!
+		stop := s.at(dir, 'demo.v', vbuild.entry_fn, 6, 'breakpoint')!
 		s.check_value(stop, 'count', (3 * i).str())!
 		s.check_value(stop, 'index', i.str())!
 		s.check_value(stop, 'word', json2.encode(word))!
 		s.move('continue', stop.thread)!
 	}
-	last := s.at(dir, 'demo.v', 'wmain', 8, 'breakpoint')!
+	last := s.at(dir, 'demo.v', vbuild.entry_fn, 8, 'breakpoint')!
 	s.check_value(last, 'count', '9')!
 	expect(last.locals.all(Object(it.as_map()).text('name') !in ['index', 'word']), 'stale loop variable')!
 	s.move('next', last.thread)!
@@ -253,7 +257,7 @@ fn check_methods(dir string, cc string) ! {
 		owner := match line {
 			10, 11 { 'Entry__add' }
 			14 { 'one_line' }
-			else { 'wmain' }
+			else { vbuild.entry_fn }
 		}
 		stop := s.at(dir, 'entry.v', owner, line, if line == 17 { 'entry' } else { 'step' })!
 		match line {

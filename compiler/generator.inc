@@ -60,7 +60,7 @@ fn (mut g FlatGen) vdap_function(start int, node flat.Node, name string, script 
 	g.last_line_directive_end = -1
 	declaration := if script { 0 } else { pos.line }
 	last := if script { end.line + 1 } else { end.line }
-	owner := if name == 'wmain' { name } else { node.value.replace('.', '__') }
+	owner := if name in ['wmain', 'main'] { name } else { node.value.replace('.', '__') }
 	output.writeln('${name}\t${declaration}\t${path}\t${stops.join(',')}\t${last}\t${owner}\t${launches.join(',')},') or { panic(err) }
 }
 

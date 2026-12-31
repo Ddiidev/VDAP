@@ -105,7 +105,7 @@ fn debug_client() DebugClient {
 		src:       sha256.hexhash('program')
 		bin:       sha256.hexhash('binary')
 		functions: [
-			vbuild.FunctionMap{'wmain', source, 9, 13, [10, 12], 'wmain', []int{}},
+			vbuild.FunctionMap{vbuild.entry_fn, source, 9, 13, [10, 12], vbuild.entry_fn, []int{}},
 			vbuild.FunctionMap{'caller', source, 19, 24, [20, 21, 23], 'caller', [20]},
 			vbuild.FunctionMap{'worker', source, 29, 34, [30, 31, 33], 'worker', [31]},
 			vbuild.FunctionMap{'dispatch', source, 39, 46, [40, 45], 'dispatch', [40]},
@@ -232,7 +232,7 @@ fn (mut c DebugClient) points(lines []int) []json2.Any {
 fn (mut c DebugClient) start(lines []int) {
 	c.launch()
 	c.peer.locations = {
-		10: ',func="wmain",line="10"'
+		10: ',func="${vbuild.entry_fn}",line="10"'
 		20: ',func="caller",line="20"'
 		23: ',func="caller",line="23"'
 		30: ',func="worker",line="30"'
@@ -459,14 +459,14 @@ fn test_finishing_on_launch_line_steps_past_lowered_instructions() {
 fn test_normal_calls_step_in_and_out_without_switching_threads() {
 	mut c := debug_client()
 	c.start([10])
-	c.hit(7, 'wmain', 10)
+	c.hit(7, vbuild.entry_fn, 10)
 	c.move('stepIn', 7)
 	c.hidden('-exec-step')
 	c.stop(7, 'caller', 20, 'end-stepping-range', '')
 	c.paused(7, 'step')
 	c.move('stepOut', 7)
 	c.hidden('-exec-finish')
-	c.stop(7, 'wmain', 12, 'function-finished', '')
+	c.stop(7, vbuild.entry_fn, 12, 'function-finished', '')
 	c.paused(7, 'step')
 	assert !c.session.g.step.locked
 }
@@ -624,7 +624,7 @@ fn test_pause_exception_and_recovery() {
 	c.start([23])
 	c.call('pause', Obj{})
 	assert c.peer.commands.last() == '-exec-interrupt'
-	c.peer.frames[7] = c.frame('wmain', 10)
+	c.peer.frames[7] = c.frame(vbuild.entry_fn, 10)
 	c.session.process('*stopped,reason="signal-received",signal-name="SIGSEGV",thread-id="7"')
 	c.paused(7, 'exception')
 	threads := c.call('threads', Obj{}).list('threads')
@@ -782,7 +782,7 @@ fn test_runtime_arguments_are_forwarded_once_and_configuration_errors_are_recove
 		'buildArgs': [json2.Any('-cc'), json2.Any('tcc')]
 	}), 'buildArgs requires a source')
 	assert !c.session.configured
-	c.peer.locations[10] = ',func="wmain",line="10"'
+	c.peer.locations[10] = ',func="${vbuild.entry_fn}",line="10"'
 	c.call('launch', Obj({
 		'program':     json2.Any('sample.exe')
 		'args':        [json2.Any('3330'), json2.Any('with spaces')]
@@ -790,7 +790,7 @@ fn test_runtime_arguments_are_forwarded_once_and_configuration_errors_are_recove
 	}))
 	assert c.session.g.entry_line == 10
 	c.call('configurationDone', Obj{})
-	c.stop(7, 'wmain', 10, 'end-stepping-range', '')
+	c.stop(7, vbuild.entry_fn, 10, 'end-stepping-range', '')
 	c.paused(7, 'step')
 	c.move('continue', 7)
 	args := c.peer.commands.filter(it.starts_with('-exec-arguments'))
@@ -961,23 +961,27 @@ fn test_arguments_are_single_mi_line_even_with_escapes_and_non_ascii_input() {
 	}))
 	assert '-gdb-set environment VDAP_ESCAPED_ARGS=1' in c.peer.commands
 	commands := c.peer.commands.filter(it.starts_with('-exec-arguments'))
-	assert commands == ['-exec-arguments "3330" "" "~00e1~d83c~df0a" "a~000a~0022-d~0022" "x~005c" "~003e" "~007e1234"']
+	$if windows {
+		assert commands == ['-exec-arguments "3330" "" "~00e1~d83c~df0a" "a~000a~0022-d~0022" "x~005c" "~003e" "~007e1234"']
+	} $else {
+		assert commands == ['-exec-arguments "3330" "" "~c3~a1~f0~9f~8c~8a" "a~0a~22-d~22" "x~5c" "~3e" "~7e1234"']
+	}
 }
 
 fn test_stop_at_main_reports_entry_then_preserves_user_breakpoint_id() {
 	mut c := debug_client()
-	c.peer.locations[10] = ',func="wmain",line="10"'
-	c.peer.locations[12] = ',func="wmain",line="12"'
+	c.peer.locations[10] = ',func="${vbuild.entry_fn}",line="10"'
+	c.peer.locations[12] = ',func="${vbuild.entry_fn}",line="12"'
 	c.call('launch', Obj({
 		'program':     json2.Any('sample.exe')
 		'vStopAtMain': true
 	}))
 	c.points([12])
 	c.call('configurationDone', Obj{})
-	c.stop(7, 'wmain', 10, 'breakpoint-hit', c.session.g.entry_breakpoint)
+	c.stop(7, vbuild.entry_fn, 10, 'breakpoint-hit', c.session.g.entry_breakpoint)
 	c.paused(7, 'entry')
 	c.move('continue', 7)
-	c.hit(7, 'wmain', 12)
+	c.hit(7, vbuild.entry_fn, 12)
 }
 
 fn test_epilogues_do_not_expose_dead_locals_or_stop_in_runtime() {
@@ -987,10 +991,10 @@ fn test_epilogues_do_not_expose_dead_locals_or_stop_in_runtime() {
 	c.move('next', 7)
 	c.stop(7, 'caller', 24, 'end-stepping-range', '')
 	c.hidden('-exec-next')
-	c.stop(7, 'wmain', 12, 'end-stepping-range', '')
+	c.stop(7, vbuild.entry_fn, 12, 'end-stepping-range', '')
 	c.paused(7, 'step')
 	c.move('next', 7)
-	c.stop(7, 'wmain', 13, 'end-stepping-range', '')
+	c.stop(7, vbuild.entry_fn, 13, 'end-stepping-range', '')
 	c.hidden('-exec-continue')
 	c.session.process('*stopped,reason="exited-normally"')
 	assert c.event('exited').number('exitCode') == 0

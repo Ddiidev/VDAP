@@ -63,7 +63,8 @@ fn (mut g Gdb) watch_launches(stepping int) ! {
 	if stepping > 0 { conditions << r'$_thread == ' + stepping.str() }
 	for _, name in g.step.breaks {
 		if name == '' || !g.meta.functions.any(it.name == name) { continue }
-		expr := r'$rdx == (void*) &' + name
+		reg := $if windows { r'$rdx' } $else { r'$rsi' }
+		expr := reg + ' == (void*) &' + name
 		if expr !in conditions { conditions << expr }
 	}
 	filter := if conditions.len == 0 { '0' } else { conditions.join(' || ') }
@@ -105,7 +106,7 @@ fn (mut g Gdb) resume(command string, id int) ! {
 	}
 	op := match command {
 		'continue' { '-exec-continue' }
-		'stepOut' { if mapped.name == 'wmain' { '-exec-continue' } else { '-exec-finish' } }
+		'stepOut' { if mapped.name == vbuild.entry_fn { '-exec-continue' } else { '-exec-finish' } }
 		'next' { '-exec-next' }
 		'stepIn' {
 			if launch { '-exec-next' } else { '-exec-step' }
@@ -121,13 +122,18 @@ fn (mut g Gdb) at_root_worker() !bool {
 	return rows.len >= 3 && rows[2]['func'] == '__vdap_child'
 }
 
-fn (mut g Gdb) thread_by_windows_id(win_id u64) !int {
+fn (mut g Gdb) thread_by_os_id(os_id u64) !int {
 	for row in mi_rows(g.mi('-thread-info')!, 'threads') {
-		raw := row['target-id'].all_after_last('.').all_before(' ')
+		target_id := row['target-id']
+		raw := $if windows {
+			target_id.all_after_last('.').all_before(' ')
+		} $else {
+			target_id.all_after('LWP ').all_before(')')
+		}
 		n := strconv.parse_uint(raw, 0, 64) or { continue }
-		if n == win_id { return row['id'].int() }
+		if n == os_id { return row['id'].int() }
 	}
-	return error('GDB could not identify the new V thread ${win_id}')
+	return error('GDB could not identify the new V thread ${os_id}')
 }
 
 struct WorkerIdentity {
@@ -136,10 +142,12 @@ struct WorkerIdentity {
 }
 
 fn resolve_native_worker(mut g Gdb) !WorkerIdentity {
-	win_id := g.read_unsigned(r'$ecx')!
+	id_reg := $if windows { r'$ecx' } $else { r'$rdi' }
+	fn_reg := $if windows { r'$rdx' } $else { r'$rsi' }
+	os_id := g.read_unsigned(id_reg)!
 	// p/a resolves full DWARF symbols even when a PE has no COFF symbol table.
-	sym := g.cli(r'p/a $rdx')!.all_after('<').all_before('>')
-	return WorkerIdentity{g.thread_by_windows_id(win_id)!, sym}
+	sym := g.cli('p/a ' + fn_reg)!.all_after('<').all_before('>')
+	return WorkerIdentity{g.thread_by_os_id(os_id)!, sym}
 }
 
 fn (mut g Gdb) on_link(parent int) ! {
@@ -267,7 +275,7 @@ fn (mut g Gdb) stopped(id int, info string, reason string, number string) !int {
 		owner := mi_field(info, 'func')
 		if f := g.function_map(owner, step_source(mi_field(info, 'fullname'))) {
 			if f.end == mi_field(info, 'line').int() && f.end !in f.lines {
-				if owner == 'wmain' {
+				if owner == vbuild.entry_fn {
 					g.run_thread(id, '-exec-continue', false)!
 				} else if id in g.step.workers && owner == g.step.workers[id].target && g.at_root_worker()! {
 					g.run_thread(id, '-exec-continue', true)!

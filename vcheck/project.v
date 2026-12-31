@@ -4,6 +4,7 @@ import os
 import time
 import json2
 import hoveripc
+import vbuild
 
 fn check_project(root string, mode string) ! {
 	dir := os.join_path(root, 'fixtures', 'project')
@@ -18,7 +19,7 @@ fn check_project(root string, mode string) ! {
 	})
 	if mode != 'project' {
 		launch['buildArgs'] = json2.Any([json2.Any('-cc'), json2.Any(mode), json2.Any('-o'),
-			json2.Any('.build/${mode} project.exe')])
+			json2.Any('.build/${mode} project' + vbuild.exe_ext)])
 	}
 	s.call('launch', launch)!
 	paths := ['app.v', 'helper.v', 'mathdemo/add.v', 'app.v']
@@ -77,7 +78,7 @@ fn check_arguments(root string, cc string) ! {
 	defer { s.close() }
 	s.initialize()!
 	s.event('initialized')!
-	flags := ['-cc', cc, '-d', 'debug_fixture', '-o', '.build/args-${cc}.exe']
+	flags := ['-cc', cc, '-d', 'debug_fixture', '-o', '.build/args-${cc}' + vbuild.exe_ext]
 	s.call('launch', {
 		'program':   json2.Any(dir)
 		'cwd':       json2.Any(dir)
@@ -105,7 +106,7 @@ fn check_mapping(root string, cc string) ! {
 		defer { s.close() }
 		s.initialize()!
 		s.event('initialized')!
-		out := os.join_path(dir, '.build', 'mapped-${cc}.exe')
+		out := os.join_path(dir, '.build', 'mapped-${cc}' + vbuild.exe_ext)
 		mut cfg := Object({
 			'program':     json2.Any(out)
 			'cwd':         json2.Any(dir)

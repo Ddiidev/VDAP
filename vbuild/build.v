@@ -47,7 +47,7 @@ pub fn output_path(target string) string {
 	} else {
 		os.file_name(target).all_before_last('.')
 	}
-	return os.join_path(dir, '.build', name + '.exe')
+	return os.join_path(dir, '.build', name + exe_ext)
 }
 
 pub fn run(args []string) ! {
@@ -62,6 +62,11 @@ pub fn run(args []string) ! {
 }
 
 fn build(target string, output string, cfg Options) ! {
+	$if !windows {
+		if cfg.cc == 'msvc' {
+			return error('MSVC builds are only supported on Windows')
+		}
+	}
 	if !os.is_dir(target) && (cfg.sqlite || !os.is_file(target) || !target.ends_with('.v')) {
 		return error('Expected a V project directory or .v file: ' + target)
 	}
@@ -126,7 +131,7 @@ fn compile_target(target string, output string, compiler string, version string,
 	defer { guard.release() }
 	project := os.is_dir(target)
 	root := if project { target } else { os.dir(target) }
-	staged := '${output}.${os.getpid()}.exe'
+	staged := '${output}.${os.getpid()}${exe_ext}'
 	list := staged + '.files'
 	mapping := staged + '.map'
 	pdb := if cfg.cc == 'msvc' { staged + '.pdb' } else { '' }

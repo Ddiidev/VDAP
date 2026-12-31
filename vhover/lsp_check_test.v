@@ -73,7 +73,16 @@ fn test_hover_against_vls() ! {
 	assert hoveripc.lookup(file + '.missing', 'team') == ''
 	uri := 'file:///' + urllib.path_escape(file.replace('\\', '/'))
 	root_uri := 'file:///' + urllib.path_escape(root.replace('\\', '/'))
-	server := os.getenv_opt('VDAP_TEST_SERVER') or { os.join_path(root, 'bin', 'vdap.exe') }
+	server := os.getenv_opt('VDAP_TEST_SERVER') or {
+		os.join_path(root, 'bin', 'vdap' + $if windows { '.exe' } $else { '' })
+	}
+	$if !windows {
+		if _ := os.find_abs_path_of_executable('vls') {
+		} else if !os.is_file(os.join_path(os.home_dir(), '.vls', 'src', 'bin', 'vls')) {
+			println('skipping VLS roundtrip (vls not installed)')
+			return
+		}
+	}
 	peer := wire.start(os.find_abs_path_of_executable(server)!, ['hover'])!
 	defer { peer.close() }
 	replies := chan string{cap: 32}

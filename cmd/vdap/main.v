@@ -40,7 +40,7 @@ fn main() {
 fn debug_target(args []string) ! {
 	target := os.real_path(args[0])
 	mut program := target
-	if os.is_dir(target) || !target.to_lower().ends_with('.exe') {
+	if os.is_dir(target) || !vbuild.is_binary_target(target) {
 		vbuild.run([target])!
 		program = vbuild.output_path(target)
 	}

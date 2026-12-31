@@ -58,11 +58,11 @@ fn inspect_ast(mut meta Metadata, a &flat.FlatAst, tc &types.TypeChecker, files 
 				}
 				.fn_decl {
 					if n.value == 'main' { meta.source = path }
-					owner := if n.value == 'main' { 'wmain' } else { n.value.replace('.', '__') }
+					owner := if n.value == 'main' { entry_fn } else { n.value.replace('.', '__') }
 					walk(mut meta, a, tc, id, owner, path)
 				}
 				else {
-					if path == meta.source { walk(mut meta, a, tc, id, 'wmain', path) }
+					if path == meta.source { walk(mut meta, a, tc, id, entry_fn, path) }
 				}
 			}
 		}

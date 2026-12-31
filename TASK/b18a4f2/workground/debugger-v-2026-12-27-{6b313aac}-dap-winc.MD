@@ -112,6 +112,12 @@ Estado: em-execucao
   - [x] P19.2 — `bin/vdap.exe` compilado (`78AAC8738F3B554A43BD67A4F6BB6D1E724CFADC6C29B0F8EA640C76CA4C7775`); 6 fixtures + `api-review/gcc.exe` recompilados; suíte serial completa passou (.build/p19-*.log): unitários 5/5 (24 s), `mi` (3 s), `matrix` TCC/GCC/MSVC (90 s), `project` (53 s), `dap` (20 s), `api` GCC (3 s).
   - [x] P19.3 — Atualizados `C:\Users\andre\bin\vdaphover.exe` -> `E:\GitHub\VDAP\bin\vdap.exe` (removido `vscopehover.exe`), `D:\Development\WinC_Vlang\vlang\plugin.json`, `E:\GitHub\convert_pdf_to_db\.winc\run.json`, e extensão VS Code `local.vdap-debug@0.1.2` instalada no perfil `Vlang` (desinstalada `local.vscope-debug`). Aguardando apenas o usuário fechar Winc/VS Code/sessão e renomear a pasta `E:\GitHub\v-scope-gdb` -> `E:\GitHub\VDAP`.
 
+- [ ] P20 — Portar VDAP para Linux e configurar GitHub Actions + Release para Windows e Linux (`/goal`).
+  - [ ] P20.1 — Portar `wire`, `hoveripc` e `msdebug` para POSIX/Linux preservando comportamento Windows.
+  - [ ] P20.2 — Portar `cmd/build`, `compiler/*`, `vbuild`, `native`, `vhover`, `vcheck` e `cmd/vdap` para Linux (GCC/GDB, `main` vs `wmain`, pthreads, args UTF-8).
+  - [ ] P20.3 — Validar localmente no Windows, criar `.github/workflows/release.yml` (matrix `windows-latest` e `ubuntu-latest`) e publicar código.
+  - [ ] P20.4 — Acompanhar execuções das GitHub Actions em Windows e Linux, corrigir eventuais falhas até ambos passarem e publicar a Release com binários e pacotes Windows + Linux.
+
 ## Checkpoint De Retomada
 
 **Checkpoint atual atualizado em 31/12/2026 — P19 CONCLUÍDO (aguardando renomear pasta do repo).** Código, binário `bin/vdap.exe` (`78AAC8738F3B554A43BD67A4F6BB6D1E724CFADC6C29B0F8EA640C76CA4C7775`), perfis e referências externas atualizados para **VDAP** (`E:\GitHub\VDAP`). Suíte serial completa passou em `bin/vdap.exe` (.build/p19-*.log): unitários 5/5 (24 s), `mi` (3 s), `matrix` TCC/GCC/MSVC (90 s), `project` (53 s), `dap` (20 s), `api` GCC (3 s). SCC: 59 arquivos V, 7.118 linhas, 6.619 código, complexidade 1.317.

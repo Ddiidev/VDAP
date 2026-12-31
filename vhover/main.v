@@ -28,11 +28,12 @@ fn status(event string) {
 }
 
 fn vls_path() string {
-	installed := os.join_path(os.home_dir(), '.vls', 'src', 'bin', 'vls.exe')
+	exe := $if windows { 'vls.exe' } $else { 'vls' }
+	installed := os.join_path(os.home_dir(), '.vls', 'src', 'bin', exe)
 	if os.is_file(installed) {
 		return installed
 	}
-	return 'vls.exe'
+	return exe
 }
 
 fn read_editor(messages chan string) {

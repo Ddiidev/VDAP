@@ -36,8 +36,8 @@ fn test_default_and_custom_output_stay_relative_to_the_source_target() {
 	defaults, targets := options([])!
 	assert targets.len == 0
 	assert defaults.cc == 'gcc'
-	assert defaults.destination(folder) == os.join_path(folder, '.build', 'launch.exe')
-	assert defaults.destination(file) == os.join_path(folder, '.build', 'main.exe')
+	assert defaults.destination(folder) == os.join_path(folder, '.build', 'launch' + exe_ext)
+	assert defaults.destination(file) == os.join_path(folder, '.build', 'main' + exe_ext)
 	custom, _ := options(['-o', 'out/debug app.exe'])!
 	absolute := os.join_path(folder, 'out', 'debug app.exe')
 	assert custom.destination(folder) == absolute

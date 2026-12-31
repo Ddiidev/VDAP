@@ -191,11 +191,17 @@ fn (mut g Gdb) render_value(name string, expr string, typ string, mut budget Ren
 			return error('incompatible thread layout')
 		}
 		handle := g.read_unsigned('(${expr}).handle')!
-		context := g.read_unsigned('(${expr}).context')!
-		return object_local(name, typ, [
-			scalar('handle', 'pointer', '"0x${handle:x}"'),
-			scalar('context', 'pointer', '"0x${context:x}"'),
-		])
+		$if windows {
+			context := g.read_unsigned('(${expr}).context')!
+			return object_local(name, typ, [
+				scalar('handle', 'pointer', '"0x${handle:x}"'),
+				scalar('context', 'pointer', '"0x${context:x}"'),
+			])
+		} $else {
+			return object_local(name, typ, [
+				scalar('handle', 'pointer', '"0x${handle:x}"'),
+			])
+		}
 	}
 	if variants := g.meta.sums[typ] {
 		return g.render_sum(name, expr, typ, actual, variants, mut budget, depth)

@@ -106,8 +106,8 @@ fn (mut s Session) prepare(q Obj) ! {
 		file = cfg.destination(target)
 	} else if build_args.len > 0 {
 		return error('buildArgs requires a source directory or .v file')
-	} else if !target.to_lower().ends_with('.exe') {
-		return error('Expected a V project, .v file or .exe: ' + target)
+	} else if !vbuild.is_binary_target(target) {
+		return error('Expected a V project, .v file or executable: ' + target)
 	}
 	s.g.load_program(file)!
 	s.g.install_events()!

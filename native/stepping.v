@@ -90,10 +90,10 @@ fn break_command(source string, line int, temporary bool) string {
 }
 
 fn (mut g Gdb) entry() !int {
-	main := g.function_map('wmain', step_source(g.meta.source)) or { return error('No V main in source map') }
+	main := g.function_map(vbuild.entry_fn, step_source(g.meta.source)) or { return error('No V main in source map') }
 	line := g.resolve_line(main.file, main.declaration)!
 	result := g.mi(break_command(main.file, line, true))!
-	if mi_field(result, 'func') != 'wmain' || mi_field(result, 'line').int() != line {
+	if mi_field(result, 'func') != vbuild.entry_fn || mi_field(result, 'line').int() != line {
 		return error('Entry breakpoint not resolved at the first statement')
 	}
 	g.entry_breakpoint = mi_field(result, 'number')
@@ -127,7 +127,7 @@ fn (mut g Gdb) breakpoint(source string, line int) !string {
 
 fn (mut g Gdb) choose_location(line int, index int) ! {
 	g.verify()!
-	g.program_counter() or { return error('stop at wmain first') }
+	g.program_counter() or { return error('stop at ${vbuild.entry_fn} first') }
 	pcs := source_ranges(g.source_lines()!, line)
 	if index == 0 && pcs.len != 1 {
 		return error('select location explicitly (1-based)')

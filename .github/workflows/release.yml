@@ -1,0 +1,178 @@
+name: Build and Release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to publish (e.g. v0.1.0)'
+        required: false
+        default: 'v0.1.0'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+
+    steps:
+      - name: Checkout VDAP
+        uses: actions/checkout@v4
+
+      - name: Install Linux toolchain
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential gdb pkg-config
+
+      - name: Setup MSYS2 MinGW64 (GCC, GDB, binutils)
+        if: runner.os == 'Windows'
+        id: msys2
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: false
+          path-type: inherit
+          install: >-
+            mingw-w64-x86_64-gcc
+            mingw-w64-x86_64-gdb
+            mingw-w64-x86_64-binutils
+
+      - name: Add MinGW64 to PATH
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $mingw = Join-Path "${{ steps.msys2.outputs.msys2-location }}" "mingw64\bin"
+          Add-Content -Path $env:GITHUB_PATH -Value $mingw
+
+      - name: Setup MSVC
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Cache pinned V compiler (172b051)
+        id: v-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/v
+          key: v-172b051-${{ runner.os }}-${{ runner.arch }}
+
+      - name: Build pinned V compiler (172b051) on Linux
+        if: runner.os == 'Linux' && steps.v-cache.outputs.cache-hit != 'true'
+        run: |
+          git clone https://github.com/vlang/v "${{ runner.temp }}/v"
+          cd "${{ runner.temp }}/v"
+          git checkout 172b0512ed7728d31df573c582aae08e092c1994
+          make
+
+      - name: Build pinned V compiler (172b051) on Windows
+        if: runner.os == 'Windows' && steps.v-cache.outputs.cache-hit != 'true'
+        shell: cmd
+        run: |
+          git clone https://github.com/vlang/v "${{ runner.temp }}\v"
+          cd /d "${{ runner.temp }}\v"
+          git checkout 172b0512ed7728d31df573c582aae08e092c1994
+          call makev.bat -msvc
+
+      - name: Add V to PATH and verify toolchain
+        shell: pwsh
+        run: |
+          $vdir = Join-Path "${{ runner.temp }}" "v"
+          Add-Content -Path $env:GITHUB_PATH -Value $vdir
+          $sep = [IO.Path]::PathSeparator
+          $env:PATH = "$vdir$sep$env:PATH"
+          v version
+          gcc --version | Select-Object -First 1
+          gdb --version | Select-Object -First 1
+
+      - name: Build VDAP and fixtures
+        shell: bash
+        run: |
+          v run cmd/build
+          ./bin/vdap build people.v fixtures/blocks/blocks.v fixtures/steps/steps.v fixtures/probe/probe.v fixtures/nested/nested.v fixtures/runtime/runtime.v
+
+      - name: Run unit tests
+        shell: bash
+        run: v test native vbuild msdebug vhover
+
+      - name: Run integration checks (mi, dap, project, matrix)
+        shell: bash
+        run: |
+          ./bin/vdap test mi
+          ./bin/vdap test dap
+          ./bin/vdap test project
+          ./bin/vdap test matrix
+
+      - name: Package Windows artifacts
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist, stage\bin | Out-Null
+          Copy-Item bin\vdap.exe dist\vdap-windows-x64.exe
+          Copy-Item bin\vdap.exe stage\bin\vdap.exe
+          Copy-Item README.md, people.v stage\
+          New-Item -ItemType Directory -Force -Path stage\docs, stage\.winc, stage\.vscode, stage\.zed | Out-Null
+          Copy-Item docs\project-review.md stage\docs\
+          Copy-Item .winc\run.json stage\.winc\
+          Copy-Item .vscode\launch.json stage\.vscode\
+          Copy-Item .zed\debug.json stage\.zed\
+          Copy-Item -Recurse editors stage\editors
+          Compress-Archive -Path stage\* -DestinationPath dist\vdap-windows-x64.zip -Force
+          $vsix = & powershell -NoProfile -ExecutionPolicy Bypass -File .\editors\vscode\install.ps1 -PackageOnly
+          Copy-Item $vsix dist\local.vdap-debug-0.1.2.vsix
+
+      - name: Package Linux artifacts
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          mkdir -p dist stage/bin stage/docs stage/.vscode stage/.zed
+          cp bin/vdap dist/vdap-linux-x64
+          cp bin/vdap stage/bin/vdap
+          chmod +x dist/vdap-linux-x64 stage/bin/vdap
+          cp README.md people.v stage/
+          cp docs/project-review.md stage/docs/
+          cp .vscode/launch.json stage/.vscode/
+          cp .zed/debug.json stage/.zed/
+          cp -r editors stage/editors
+          tar -czf dist/vdap-linux-x64.tar.gz -C stage .
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ runner.os }}
+          path: dist/*
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout VDAP
+        uses: actions/checkout@v4
+
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ github.ref_name }}"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ inputs.tag }}"
+          fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" artifacts/* --clobber
+          else
+            gh release create "$TAG" artifacts/* --title "VDAP $TAG" --generate-notes
+          fi

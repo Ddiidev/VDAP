@@ -3,8 +3,9 @@ module vcheck
 import json2
 import os
 import native
+import vbuild
 
-const mi_start = ['-break-insert -t wmain', '-exec-run']
+const mi_start = ['-break-insert -t ' + vbuild.entry_fn, '-exec-run']
 const mi_continue = '-exec-continue'
 
 fn console(command string) string {
@@ -30,12 +31,15 @@ fn run_mi(program string, commands []string, expected []string) ! {
 }
 
 fn check_mi() ! {
-	run_mi('fixtures/steps/.build/steps.exe', ['-break-insert steps.v:5', '-exec-run', '-exec-next', '-exec-step',
+	steps_exe := 'fixtures/steps/.build/steps' + vbuild.exe_ext
+	probe_exe := 'fixtures/probe/.build/probe' + vbuild.exe_ext
+	nested_exe := 'fixtures/nested/.build/nested' + vbuild.exe_ext
+	run_mi(steps_exe, ['-break-insert steps.v:5', '-exec-run', '-exec-next', '-exec-step',
 		'-stack-list-frames', mi_continue],
 		['line="5"', 'end-stepping-range', 'line="6"', 'end-stepping-range', 'func="twice"', 'line="2"',
 			'^done,stack=', 'func="test_steps"', 'exited-normally'])!
 
-	run_mi('fixtures/probe/.build/probe.exe', ['-break-insert probe.v:11', '-exec-run', console('vshow c'),
+	run_mi(probe_exe, ['-break-insert probe.v:11', '-exec-run', console('vshow c'),
 		mi_continue],
 		['line="11"', 'c []Item = [{"name": "xy"}]', 'exited-normally'])!
 
@@ -46,23 +50,23 @@ fn check_mi() ! {
 	}
 	probe << [console('set variable a.element_size = 1'), console('vshow a'),
 		console('set variable a.element_size = 8'), mi_continue]
-	run_mi('fixtures/probe/.build/probe.exe', probe, ['a []int = [3, 4]',
+	run_mi(probe_exe, probe, ['a []int = [3, 4]',
 		'b []string = ["abc", "def"]', 'c []Item = [{"name": "xy"}]', 'not initialized',
 		'incompatible array layout', 'exited-normally'])!
 
 	mut nested := mi_start.clone()
 	nested << [console('vbreak 3'), mi_continue, console('vshow rows'), mi_continue]
-	run_mi('fixtures/nested/.build/nested.exe', nested, ['rows [][]int = [[1, 2], [3, 4]]', 'exited-normally'])!
+	run_mi(nested_exe, nested, ['rows [][]int = [[1, 2], [3, 4]]', 'exited-normally'])!
 
 	dir := scratch_dir('stale')!
-	program := os.join_path(dir, 'copy.exe')
+	program := os.join_path(dir, 'copy' + vbuild.exe_ext)
 	defer {
 		os.rm(program + '.json') or {}
 		os.rm(program) or {}
 		os.rmdir(dir) or {}
 	}
-	os.cp('fixtures/steps/.build/steps.exe', program)!
-	os.cp('fixtures/probe/.build/probe.exe.json', program + '.json')!
+	os.cp(steps_exe, program)!
+	os.cp(probe_exe + '.json', program + '.json')!
 	mut stale := mi_start.clone()
 	stale << [console('vshow a'), mi_continue]
 	native.probe(program, stale) or {

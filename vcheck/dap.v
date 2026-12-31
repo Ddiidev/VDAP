@@ -4,6 +4,7 @@ import hoveripc
 import json2
 import os
 import time
+import vbuild
 
 const uninitialized = '<not initialized>'
 const person_summary = '{name: "Ada", home: {...}, scores: [7, 9]}'
@@ -60,7 +61,7 @@ fn run_dap(root string, test DapCase, check fn (mut Session, string) !) ! {
 	dir := if test.name == 'people' { root } else { os.join_path(root, 'fixtures', test.name) }
 	mut source := slash(os.join_path(dir, '${test.name}.v'))
 	mut args := {
-		'program': json2.Any(slash(os.join_path(dir, '.build', '${test.name}.exe')))
+		'program': json2.Any(slash(os.join_path(dir, '.build', '${test.name}${vbuild.exe_ext}')))
 		'cwd':     json2.Any(slash(root))
 	}
 	if test.name == 'people' {
@@ -68,7 +69,7 @@ fn run_dap(root string, test DapCase, check fn (mut Session, string) !) ! {
 		override := os.getenv('VDAP_CHECK_PEOPLE')
 		if override != '' {
 			source = slash(os.real_path(override))
-			program := source.all_before_last('.') + '.exe'
+			program := source.all_before_last('.') + vbuild.exe_ext
 			args['program'] = json2.Any(program)
 		}
 		args['vStopAtMain'] = json2.Any(test.stop_at_main)
@@ -272,7 +273,7 @@ fn check_people_return(mut s Session, source string, inside Stop, person Object)
 		equal(current.line(), line, 'line on return from report')!
 		thread_id = current.thread
 		if line == 29 {
-			equal(current.name(), 'wmain', 'main frame on return from report')!
+			equal(current.name(), vbuild.entry_fn, 'main frame on return from report')!
 			team := current.local(0)!
 			equal(team.text('type'), '[]Person', 'team type on return')!
 			equal(current.local(1)!.text('value'), '3', 'report result')!

@@ -226,7 +226,7 @@ fn (mut g Gdb) snapshot(func string, line int) ![]Local {
 		&& (it.kind != 'loop' || (line > it.line && line < it.scope_end)))
 	mapped := g.function_map(func, path) or { return error('Function outside V source map') }
 	owner := if func.starts_with('__anon_fn_') { '__anon_at_' + mapped.declaration.str() } else { mapped.owner }
-	entry := func == 'wmain' && line == g.entry_line
+	entry := func == vbuild.entry_fn && line == g.entry_line
 	g.check_stop(func, line, frame)!
 	mut result := []Local{}
 	mut names := []string{}

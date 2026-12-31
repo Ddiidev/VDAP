@@ -1,5 +1,6 @@
 // Windows GDB interprets redirections and uses the ANSI code page at launch.
-// Restore escaped UTF-16 units in place before V initializes os.args.
+// Restore escaped UTF-16 units (Windows) or UTF-8 bytes (POSIX) before V initializes os.args.
+#ifdef _WIN32
 {
     char mode[2];
     if (GetEnvironmentVariableA("VDAP_ESCAPED_ARGS", mode, 2) == 1 && mode[0] == '1') {
@@ -25,3 +26,30 @@
         }
     }
 }
+#else
+{
+    const char *mode = getenv("VDAP_ESCAPED_ARGS");
+    if (mode && mode[0] == '1' && mode[1] == 0) {
+        unsetenv("VDAP_ESCAPED_ARGS");
+        for (int i = 1; i < argc; i++) {
+            char *src = argv[i], *dst = argv[i];
+            while (*src) {
+                if (*src != '~') {
+                    *dst++ = *src++;
+                    continue;
+                }
+                unsigned byte = 0;
+                for (int j = 1; j <= 2; j++) {
+                    unsigned char c = (unsigned char)src[j];
+                    if (c >= '0' && c <= '9') byte = byte * 16 + c - '0';
+                    else if (c >= 'a' && c <= 'f') byte = byte * 16 + c - 'a' + 10;
+                    else return 1;
+                }
+                *dst++ = (char)byte;
+                src += 3;
+            }
+            *dst = 0;
+        }
+    }
+}
+#endif

@@ -18,7 +18,7 @@ fn build() ! {
 	if version.exit_code != 0 || !version.output.contains('172b051') {
 		return error('Expected V revision 172b051')
 	}
-	output := os.args[1] or { 'bin/vdap.exe' }
+	output := os.args[1] or { $if windows { 'bin/vdap.exe' } $else { 'bin/vdap' } }
 	os.mkdir_all(os.dir(output))!
 	work := os.join_path(os.getwd(), '.build', 'compiler-' + rand.ulid())
 	os.mkdir_all(work)!
@@ -34,7 +34,9 @@ fn build() ! {
 			src := os.join_path(dir, file)
 			dst := os.join_path(dest, file)
 			if file == 'cleanc.v' && part == 'gen/c' {
-				os.write_file(dst, replace_exact(os.read_file(src)!, 'g.windows_detached_thread_runtime()', 'g.windows_detached_thread_runtime()\n\tg.vdap_thread_runtime()', 2)!)!
+				mut cleanc := replace_exact(os.read_file(src)!, 'g.windows_detached_thread_runtime()', 'g.windows_detached_thread_runtime()\n\tg.vdap_thread_runtime()', 2)!
+				cleanc = replace_exact(cleanc, 'g.pthread_detached_thread_runtime()', 'g.pthread_detached_thread_runtime()\n\tg.vdap_thread_runtime()', 3)!
+				os.write_file(dst, cleanc)!
 			} else if file == 'parser.v' {
 				insert(src, dst, 'pos:            token.new_pos(p.cur_file_id, name_pos)\n\t\tpayload:',
 					'pos:            p.span_to(name_pos)\n\t\tpayload:')!
@@ -60,11 +62,11 @@ fn build() ! {
 				marker := "\tg.indent--\n\tg.writeln('}')\n\tg.writeln('')\n"
 				tail := '\tg.end_fn_line_directives()\n\tif g.is_live_function(node_id, module_name) {'
 				insert(dst, dst, marker + tail, '\tg.vdap_end(node, false)\n' + marker +
-					'\tg.vdap_function(fn_start_pos, node, if is_entry_main { "wmain" } else { generated_fn_name }, false)\n' + tail)!
+					'\tg.vdap_function(fn_start_pos, node, if is_entry_main { if g.target.os == "windows" { "wmain" } else { "main" } } else { generated_fn_name }, false)\n' + tail)!
 				script := "\tg.end_fn_line_directives()\n\tif 'main' in g.print_fn_names"
 				insert(dst, dst, marker + script,
 					'\tif stmts.len > 0 { g.vdap_end(g.a.node(stmts.last().id), true) }\n' + marker +
-					'\tif stmts.len > 0 { g.vdap_function(fn_start_pos, g.a.node(stmts.last().id), "wmain", true) }\n' + script)!
+					'\tif stmts.len > 0 { g.vdap_function(fn_start_pos, g.a.node(stmts.last().id), if g.target.os == "windows" { "wmain" } else { "main" }, true) }\n' + script)!
 				instrument_threads(dst)!
 			} else {
 				os.cp(src, dst)!
@@ -74,8 +76,12 @@ fn build() ! {
 	os.cp('compiler/threads.h', os.join_path(work, 'v/gen/c/vdap_threads.h'))!
 	os.cp('compiler/arguments.h', os.join_path(work, 'v/gen/c/vdap_arguments.h'))!
 	os.cp('compiler/generator.inc', os.join_path(work, 'v/gen/c/vdap.v'))!
-	mut args := [compiler, '-path', work + '|@vlib|@vmodules', '-prod', '-cc', 'msvc', '-cflags',
-		'/Od /FS']
+	mut args := [compiler, '-path', work + '|@vlib|@vmodules', '-prod']
+	$if windows {
+		args << ['-cc', 'msvc', '-cflags', '/Od /FS']
+	} $else {
+		args << ['-cc', 'gcc', '-cflags', '-O0']
+	}
 	for backend in ['fastc', 'arm64', 'amd64', 'ssa', 'wasm', 'eval'] {
 		args << ['-d', 'skip_' + backend]
 	}

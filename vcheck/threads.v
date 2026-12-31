@@ -3,12 +3,13 @@ module vcheck
 import json2
 import os
 import time
+import vbuild
 
 // Exercise the same target twice, including an assigned spawn with a join.
 // No breakpoint in the child is needed for stepIn.
 fn check_threads(root string, cc string) ! {
 	dir := os.join_path(root, 'fixtures', 'threads')
-	out := os.join_path(dir, '.build', 'threads-${cc}.exe')
+	out := os.join_path(dir, '.build', 'threads-${cc}' + vbuild.exe_ext)
 	for enter in [true, false] {
 		mut s := open_session(root, 90 * time.second)!
 		defer { s.close() }
