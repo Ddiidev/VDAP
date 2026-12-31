@@ -28,6 +28,7 @@
 }
 #else
 {
+    extern int unsetenv(const char *);
     const char *mode = getenv("VDAP_ESCAPED_ARGS");
     if (mode && mode[0] == '1' && mode[1] == 0) {
         unsetenv("VDAP_ESCAPED_ARGS");

@@ -74,7 +74,13 @@ static VDAP_MARK __v_thread __vdap_dispatch(__vdap_create_fn create, void *targe
 #define __v_thread_join(thread) (__vdap_wait(), __v_thread_join(thread))
 #undef VDAP_MARK
 #else
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <pthread.h>
+#include <unistd.h>
 #include <sys/syscall.h>
+extern long syscall(long number, ...);
 typedef struct {
     __v_thread_start_fn start;
     void *arg;
