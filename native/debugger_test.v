@@ -1019,7 +1019,7 @@ fn test_breakpoints_ignore_compiler_cleanup_but_keep_real_one_line_statements() 
 fn test_step_out_of_main_keeps_breakpoints_and_avoids_native_startup() {
 	mut c := debug_client()
 	c.start([10, 23])
-	c.hit(7, 'wmain', 10)
+	c.hit(7, vbuild.entry_fn, 10)
 	c.move('stepOut', 7)
 	c.hidden('-exec-continue')
 	c.hit(7, 'caller', 23)
@@ -1041,7 +1041,7 @@ fn test_gdb_cannot_silently_move_a_verified_breakpoint() {
 fn test_only_internal_prologue_steps_are_consumed() {
 	mut c := debug_client()
 	c.start([10])
-	c.hit(7, 'wmain', 10)
+	c.hit(7, vbuild.entry_fn, 10)
 	c.move('stepIn', 7)
 	c.peer.frames[7] = '{func="caller",file="<vdap-prologue>",line="1"}'
 	c.session.process('*stopped,reason="end-stepping-range",thread-id="7"')
