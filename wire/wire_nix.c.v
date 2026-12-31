@@ -6,9 +6,6 @@ import os
 
 type Channel = int
 
-fn C.read(fd i32, buf voidptr, count usize) isize
-fn C.write(fd i32, buf voidptr, count usize) isize
-
 pub fn start(exe string, args []string) !&Peer {
 	mut proc := os.new_process(exe)
 	proc.set_args(args)
@@ -21,7 +18,7 @@ pub fn start(exe string, args []string) !&Peer {
 }
 
 fn read_some(h Channel, buf &u8, size int) int {
-	n := C.read(i32(h), buf, usize(size))
+	n := C.read(i32(h), buf, uint(size))
 	if n <= 0 {
 		return 0
 	}
@@ -31,9 +28,9 @@ fn read_some(h Channel, buf &u8, size int) int {
 fn write_bytes(h Channel, frame string) {
 	mut pos := 0
 	for pos < frame.len {
-		n := C.write(i32(h), unsafe { frame.str + pos }, usize(frame.len - pos))
+		n := int(C.write(i32(h), unsafe { frame.str + pos }, uint(frame.len - pos)))
 		if n <= 0 { return }
-		pos += int(n)
+		pos += n
 	}
 }
 
