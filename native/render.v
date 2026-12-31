@@ -100,7 +100,8 @@ fn array_local(name string, typ string, mut children []Local, count i64) Local {
 }
 
 fn (mut g Gdb) actual_type(expr string) !string {
-	actual := g.cli('whatis ' + expr)!.trim_space().trim_string_left('type = ')
+	raw := g.cli('whatis ' + expr)!.trim_space().trim_string_left('type = ')
+	actual := if raw == 'bool' { '_Bool' } else { raw }
 	if 'tcc' !in g.meta.flags { return actual }
 	return match actual {
 		'long long', 'long long int' { 'i64' }
