@@ -1,0 +1,82 @@
+{
+  "name": "vdap-debug",
+  "publisher": "local",
+  "version": "0.1.2",
+  "displayName": "VDAP Debug",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Debuggers"
+  ],
+  "contributes": {
+    "breakpoints": [
+      {
+        "language": "v"
+      }
+    ],
+    "debuggers": [
+      {
+        "type": "vdap",
+        "label": "VDAP",
+        "languages": [
+          "v"
+        ],
+        "program": "../../bin/vdap.exe",
+        "args": [
+          "dap"
+        ],
+        "configurationAttributes": {
+          "launch": {
+            "required": [
+              "program"
+            ],
+            "properties": {
+              "program": {
+                "type": "string",
+                "description": "V project folder, standalone .v file or executable with VDAP metadata"
+              },
+              "cwd": {
+                "type": "string"
+              },
+              "buildArgs": {
+                "type": "array",
+                "description": "V compiler options before the target. Pass -cc, -d, -ldflags and -o separately from their values.",
+                "items": { "type": "string" }
+              },
+              "args": {
+                "description": "Arguments passed to the compiled program only.",
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "vStopAtMain": {
+                "type": "boolean",
+                "default": false
+              }
+            }
+          }
+        },
+        "initialConfigurations": [
+          {
+            "name": "V: Debug Project",
+            "type": "vdap",
+            "request": "launch",
+            "program": "${workspaceFolder}",
+            "cwd": "${workspaceFolder}",
+            "args": []
+          },
+          {
+            "name": "V: Debug Current File",
+            "type": "vdap",
+            "request": "launch",
+            "program": "${file}",
+            "cwd": "${workspaceFolder}",
+            "args": []
+          }
+        ]
+      }
+    ]
+  }
+}

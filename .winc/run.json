@@ -1,0 +1,24 @@
+{
+  "debug": [
+    {
+      "name": "V: Debug Project",
+      "type": "gdb",
+      "request": "launch",
+      "adapter": "E:/GitHub/VDAP/bin/vdap.exe dap",
+      "program": ".",
+      "cwd": ".",
+      "args": [],
+      "vHoverBridge": true
+    },
+    {
+      "name": "V: Debug File",
+      "type": "gdb",
+      "request": "launch",
+      "adapter": "E:/GitHub/VDAP/bin/vdap.exe dap",
+      "program": "people.v",
+      "cwd": ".",
+      "args": [],
+      "vHoverBridge": true
+    }
+  ]
+}
