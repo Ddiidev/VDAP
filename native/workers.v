@@ -213,7 +213,9 @@ fn (mut g Gdb) on_wait(id int) ! {
 // Zero consumes an internal event. A different id selects the parked V
 // caller after stepping out of a worker, without a stop in the C runtime.
 fn (mut g Gdb) stopped(id int, info string, reason string, number string) !int {
-	if reason == 'end-stepping-range' && mi_field(info, 'file') == msdebug.prologue_file {
+	file := mi_field(info, 'file')
+	is_prologue := file == msdebug.prologue_file || file == '<generated>' || file.ends_with('/<generated>')
+	if is_prologue && (reason == 'end-stepping-range' || (number != '' && number == g.step.entry)) {
 		g.run_thread(id, '-exec-next', g.step.locked)!
 		return 0
 	}
