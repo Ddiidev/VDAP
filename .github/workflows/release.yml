@@ -31,7 +31,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential gdb pkg-config
+          sudo apt-get install -y build-essential gdb pkg-config libgc-dev
 
       - name: Setup MSYS2 MinGW64 (GCC, GDB, binutils)
         if: runner.os == 'Windows'
@@ -62,7 +62,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/v
-          key: v-172b051-vc-d49f0ca-${{ runner.os }}-${{ runner.arch }}
+          key: v-172b051-vc-d49f0ca-tcc-${{ runner.os }}-${{ runner.arch }}
 
       - name: Build pinned V compiler (172b051) on Linux
         if: runner.os == 'Linux' && steps.v-cache.outputs.cache-hit != 'true'
@@ -72,6 +72,7 @@ jobs:
           git checkout 172b0512ed7728d31df573c582aae08e092c1994
           git clone https://github.com/vlang/vc vc
           git -C vc checkout d49f0ca903a494d4251e23d8fc8912b7a7e22bf7
+          git clone --depth 1 -b thirdparty-linux-amd64 https://github.com/vlang/tccbin thirdparty/tcc
           make local=1
 
       - name: Build pinned V compiler (172b051) on Windows

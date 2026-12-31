@@ -76,12 +76,11 @@ fn test_hover_against_vls() ! {
 	server := os.getenv_opt('VDAP_TEST_SERVER') or {
 		os.join_path(root, 'bin', 'vdap' + $if windows { '.exe' } $else { '' })
 	}
-	$if !windows {
-		if _ := os.find_abs_path_of_executable('vls') {
-		} else if !os.is_file(os.join_path(os.home_dir(), '.vls', 'src', 'bin', 'vls')) {
-			println('skipping VLS roundtrip (vls not installed)')
-			return
-		}
+	vls_bin := 'vls' + $if windows { '.exe' } $else { '' }
+	if _ := os.find_abs_path_of_executable('vls') {
+	} else if !os.is_file(os.join_path(os.home_dir(), '.vls', 'src', 'bin', vls_bin)) {
+		println('skipping VLS roundtrip (vls not installed)')
+		return
 	}
 	peer := wire.start(os.find_abs_path_of_executable(server)!, ['hover'])!
 	defer { peer.close() }
