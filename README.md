@@ -10,6 +10,14 @@ optional Winc hover. No Node.js, Python scripts or package manager required.
 
 [Winc](#winc) · [Zed](#zed) · [VS Code](#vs-code) · [Troubleshooting](#troubleshooting) · [Project review](docs/project-review.md)
 
+## Screenshots
+
+Debugging [people.v](people.v) in VS Code (Default Dark+ theme) with the `V: Debug Project` configuration:
+
+![VDAP in VS Code showing Variables scope V, Call Stack in report and wmain, inline values and Debug Console output](docs/screenshots/vscode-debug-report.png)
+
+![VDAP in VS Code paused at breakpoint with active goroutine threads and inline values](docs/screenshots/vscode-debug-threads.png)
+
 ## Install
 
 Use Windows x64 with **V 0.5.3 revision `172b051`** and GDB on PATH.
